@@ -2,6 +2,7 @@ package task
 
 import (
 	"context"
+	"time"
 
 	taskdomain "example.com/taskservice/internal/domain/task"
 )
@@ -12,6 +13,7 @@ type Repository interface {
 	Update(ctx context.Context, task *taskdomain.Task) (*taskdomain.Task, error)
 	Delete(ctx context.Context, id int64) error
 	List(ctx context.Context) ([]taskdomain.Task, error)
+	DeleteFutureChildren(ctx context.Context, parentID int64) error
 }
 
 type Usecase interface {
@@ -23,13 +25,21 @@ type Usecase interface {
 }
 
 type CreateInput struct {
-	Title       string
-	Description string
-	Status      taskdomain.Status
+	Title             string
+	Description       string
+	Status            taskdomain.Status
+	ScheduledDate     *time.Time
+	RecurrenceType    *string
+	RecurrencePattern *string
+	RecurrenceLimit   *int
 }
 
 type UpdateInput struct {
-	Title       string
-	Description string
-	Status      taskdomain.Status
+	Title             string
+	Description       string
+	Status            taskdomain.Status
+	ScheduledDate     *time.Time
+	RecurrenceType    *string
+	RecurrencePattern *string
+	RecurrenceLimit   *int
 }

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"net/http"
 	"strconv"
+	"time"
 
 	"github.com/gorilla/mux"
 
@@ -27,10 +28,20 @@ func (h *TaskHandler) Create(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	scheduledDate, err := parseDate(req.ScheduledDate)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
 	created, err := h.usecase.Create(r.Context(), taskusecase.CreateInput{
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      req.Status,
+		Title:             req.Title,
+		Description:       req.Description,
+		Status:            req.Status,
+		ScheduledDate:     scheduledDate,
+		RecurrenceType:    req.RecurrenceType,
+		RecurrencePattern: req.RecurrencePattern,
+		RecurrenceLimit:   req.RecurrenceLimit, // <--
 	})
 	if err != nil {
 		writeUsecaseError(w, err)
@@ -69,10 +80,20 @@ func (h *TaskHandler) Update(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	scheduledDate, err := parseDate(req.ScheduledDate)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, err)
+		return
+	}
+
 	updated, err := h.usecase.Update(r.Context(), id, taskusecase.UpdateInput{
-		Title:       req.Title,
-		Description: req.Description,
-		Status:      req.Status,
+		Title:             req.Title,
+		Description:       req.Description,
+		Status:            req.Status,
+		ScheduledDate:     scheduledDate,
+		RecurrenceType:    req.RecurrenceType,
+		RecurrencePattern: req.RecurrencePattern,
+		RecurrenceLimit:   req.RecurrenceLimit, // <--
 	})
 	if err != nil {
 		writeUsecaseError(w, err)
@@ -112,6 +133,18 @@ func (h *TaskHandler) List(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, response)
 }
 
+// parseDate преобразует строку YYYY-MM-DD в *time.Time
+func parseDate(s *string) (*time.Time, error) {
+	if s == nil || *s == "" {
+		return nil, nil
+	}
+	t, err := time.Parse("2006-01-02", *s)
+	if err != nil {
+		return nil, errors.New("invalid scheduled_date format, use YYYY-MM-DD")
+	}
+	return &t, nil
+}
+
 func getIDFromRequest(r *http.Request) (int64, error) {
 	rawID := mux.Vars(r)["id"]
 	if rawID == "" {
@@ -146,6 +179,8 @@ func writeUsecaseError(w http.ResponseWriter, err error) {
 	case errors.Is(err, taskdomain.ErrNotFound):
 		writeError(w, http.StatusNotFound, err)
 	case errors.Is(err, taskusecase.ErrInvalidInput):
+		writeError(w, http.StatusBadRequest, err)
+	case errors.Is(err, taskdomain.ErrInvalidRecurrencePattern):
 		writeError(w, http.StatusBadRequest, err)
 	default:
 		writeError(w, http.StatusInternalServerError, err)
